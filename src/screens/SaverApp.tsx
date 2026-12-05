@@ -5,7 +5,7 @@
 
 import {useEffect, useRef, useState} from 'preact/hooks';
 import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
-import {COUNT_STEPS, SAVER_DELAY_VALUES, SAVER_SHOW_VALUES, ensurePicturesDir, getSaverDelay, setSaverDelay, showOf, sourceFor, loadItems, loadState, newMix, onServer, saveCounts, saverServer, setHidden, stepValue,
+import {COUNT_STEPS, SAVER_DELAY_VALUES, SAVER_SHOW_VALUES, ensurePicturesDir, ensureVideosDir, getSaverDelay, setSaverDelay, showOf, sourceFor, loadItems, loadState, newMix, onServer, saveCounts, saverServer, setHidden, stepValue,
 	type SaverCounts, type SaverItem, type SaverKind, type SaverShow, type SaverState} from '../lib/saverapp';
 import {SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText} from '../lib/saverconfig';
 import {t as tt} from '../i18n';
@@ -40,7 +40,7 @@ function nextIn (values: readonly number[], value: number, dir: 1 | -1): number 
 	return at === -1 ? stepValue(values, value, dir) : values[clamp(at + dir, 0, values.length - 1)];
 }
 
-const SHOW_KEYS = {all: 'saverapp.show.all', aerials: 'saverapp.show.aerials', oled: 'saverapp.show.oled', pictures: 'saverapp.show.pictures', other: 'saverapp.show.other'} as const;
+const SHOW_KEYS = {all: 'saverapp.show.all', videos: 'saverapp.show.videos', aerials: 'saverapp.show.aerials', oled: 'saverapp.show.oled', pictures: 'saverapp.show.pictures', other: 'saverapp.show.other'} as const;
 
 export function SaverApp ({source, onSource, interval, powerOff, onInterval, onPowerOff, onClose, paused}: Props) {
 	const [items, setItems] = useState<SaverItem[] | null>(null);
@@ -125,7 +125,7 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 		const next = SAVER_SHOW_VALUES[at === -1 ? 0 : clamp(at + dir, 0, SAVER_SHOW_VALUES.length - 1)];
 		if (next === show) return;
 		// "only pictures" plays a folder of links to the mix's art and photos: made (or repaired) first
-		(next === 'pictures' ? ensurePicturesDir() : Promise.resolve(true)).then((ok) => {
+		(next === 'pictures' ? ensurePicturesDir() : next === 'videos' ? ensureVideosDir() : Promise.resolve(true)).then((ok) => {
 			if (ok) onSource(sourceFor(next)); else setNote(tt('saverapp.showFailed'));
 		});
 	};
@@ -141,7 +141,7 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 	// the rows of the Settings section: ◀ ▶ changes a value, OK runs an action
 	const settingRows: {id: string; label: string; value: string; detail: string; change?: (dir: 1 | -1) => void; run?: () => void}[] = [
 		{id: 'delay', label: tt('saverapp.set.delay'), value: delay === null ? '…' : tt('saverconfig.minutes', {v: delay}), detail: tt('saverapp.set.delayDetail'), change: changeDelay},
-		{id: 'show', label: tt('saverapp.set.show'), value: tt(SHOW_KEYS[show]), detail: tt((show === 'aerials' || show === 'oled') && counts[show] === 0 ? 'saverapp.set.showEmpty' : show === 'pictures' && counts.art + counts.photos === 0 ? 'saverapp.set.showEmpty' : 'saverapp.set.showDetail'), change: changeShow},
+		{id: 'show', label: tt('saverapp.set.show'), value: tt(SHOW_KEYS[show]), detail: tt((show === 'aerials' || show === 'oled') && counts[show] === 0 ? 'saverapp.set.showEmpty' : show === 'pictures' && counts.art + counts.photos === 0 ? 'saverapp.set.showEmpty' : show === 'videos' && counts.aerials + counts.oled === 0 ? 'saverapp.set.showEmpty' : 'saverapp.set.showDetail'), change: changeShow},
 		{id: 'aerials', label: tt('saverapp.set.aerials'), value: String(counts.aerials), detail: tt('saverapp.set.aerialsDetail'), change: (d) => changeCount('aerials', d)},
 		{id: 'oled', label: tt('saverapp.set.oled'), value: String(counts.oled), detail: tt('saverapp.set.oledDetail'), change: (d) => changeCount('oled', d)},
 		{id: 'art', label: tt('saverapp.set.art'), value: String(counts.art), detail: tt('saverapp.set.artDetail'), change: (d) => changeCount('art', d)},

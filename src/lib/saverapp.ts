@@ -87,20 +87,29 @@ export const onServer = (path: string): string => (/^https?:/.test(path) ? path 
 
 export const SAVER_MIX_DIR = '/media/developer/screensavers';
 export const SAVER_PICTURES_DIR = '/media/developer/screensavers-pictures';
-export type SaverShow = 'all' | 'aerials' | 'oled' | 'pictures';
-export const SAVER_SHOW_VALUES: readonly SaverShow[] = ['all', 'aerials', 'oled', 'pictures'];
+/** "Only videos": links to the mix's aerials and OLED folders, made like the pictures folder */
+export const SAVER_VIDEOS_DIR = '/media/developer/screensavers-videos';
+export type SaverShow = 'all' | 'videos' | 'aerials' | 'oled' | 'pictures';
+export const SAVER_SHOW_VALUES: readonly SaverShow[] = ['all', 'videos', 'aerials', 'oled', 'pictures'];
 
 export function showOf (source: string): SaverShow | 'other' {
 	const s = source.replace(/\/+$/, '');
-	return s === SAVER_MIX_DIR ? 'all' : s === SAVER_MIX_DIR + '/aerials' ? 'aerials' : s === SAVER_MIX_DIR + '/oled' ? 'oled' : s === SAVER_PICTURES_DIR ? 'pictures' : 'other';
+	return s === SAVER_MIX_DIR ? 'all' : s === SAVER_MIX_DIR + '/aerials' ? 'aerials' : s === SAVER_MIX_DIR + '/oled' ? 'oled' : s === SAVER_PICTURES_DIR ? 'pictures' : s === SAVER_VIDEOS_DIR ? 'videos' : 'other';
 }
 
 export function sourceFor (show: SaverShow): string {
-	return show === 'aerials' || show === 'oled' ? SAVER_MIX_DIR + '/' + show : show === 'pictures' ? SAVER_PICTURES_DIR : SAVER_MIX_DIR;
+	return show === 'aerials' || show === 'oled' ? SAVER_MIX_DIR + '/' + show : show === 'pictures' ? SAVER_PICTURES_DIR : show === 'videos' ? SAVER_VIDEOS_DIR : SAVER_MIX_DIR;
 }
 
 /** Makes (or repairs) the "only pictures" folder: links to the mix's art and photos folders. */
 export const PICTURES_DIR_COMMAND = `mkdir -p '${SAVER_PICTURES_DIR}' && ln -sfn ../screensavers/art '${SAVER_PICTURES_DIR}/art' && ln -sfn ../screensavers/photos '${SAVER_PICTURES_DIR}/photos' && echo ok`;
+
+export const VIDEOS_DIR_COMMAND = `mkdir -p '${SAVER_VIDEOS_DIR}' && ln -sfn ../screensavers/aerials '${SAVER_VIDEOS_DIR}/aerials' && ln -sfn ../screensavers/oled '${SAVER_VIDEOS_DIR}/oled' && echo ok`;
+
+export function ensureVideosDir (): Promise<boolean> {
+	if (!isWebOS()) return Promise.resolve(false);
+	return exec(VIDEOS_DIR_COMMAND, 8000).then((out) => /ok/.test(out), () => false);
+}
 
 export function ensurePicturesDir (): Promise<boolean> {
 	if (!isWebOS()) return Promise.resolve(false);
