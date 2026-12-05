@@ -1,5 +1,5 @@
 // Fork: the Screen saver app (screens/SaverApp.tsx) talks to the Mac that makes the saver's daily mix (~/tv-saver on the
-// M1: gallery/server.py). It lists every aerial, painting and photo, says which are on the TV today, hides the ones
+// M1: gallery/server.py). It lists every aerial, OLED film, painting and photo, says which are on the TV today, hides the ones
 // not wanted, and keeps how many of each the mix gets. Plain XMLHttpRequest (the web view of older TVs has no fetch).
 
 import {exec} from './apps';
@@ -12,8 +12,8 @@ export function saverServer (): string {
 	try { return (window.localStorage.getItem('hearth-saver-server') || SAVER_SERVER_DEFAULT).replace(/\/+$/, ''); } catch (e) { return SAVER_SERVER_DEFAULT; }
 }
 
-export type SaverKind = 'aerials' | 'art' | 'photos';
-export const SAVER_KINDS: readonly SaverKind[] = ['aerials', 'art', 'photos'];
+export type SaverKind = 'aerials' | 'oled' | 'art' | 'photos';
+export const SAVER_KINDS: readonly SaverKind[] = ['aerials', 'oled', 'art', 'photos'];
 
 export interface SaverItem {
 	kind: SaverKind;
@@ -24,7 +24,7 @@ export interface SaverItem {
 	thumb: string;
 	/** the full 1920x1080 picture (art, photos) */
 	full?: string;
-	/** a 1080p video on Apple's server (aerials) */
+	/** a 1080p video on Apple's server (aerials), or a 720p preview on the Mac (OLED films, a path like `full`) */
 	video?: string;
 	date?: string;
 }
@@ -39,9 +39,10 @@ export interface SaverState {
 	rotating: boolean;
 }
 
-/** Steps for "how many per day": aerials one by one (each is ~330 MB on the TV), pictures in fives. */
+/** Steps for "how many per day": aerials and OLED films one by one (~330 MB / 25-380 MB each on the TV), pictures in fives. */
 export const COUNT_STEPS: Record<SaverKind, readonly number[]> = {
 	aerials: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+	oled: [0, 1, 2, 3, 4, 5, 6],
 	art: [0, 5, 10, 15, 20, 25, 30, 40, 50, 60],
 	photos: [0, 5, 10, 15, 20, 25, 30, 40, 50, 60]
 };
@@ -80,22 +81,22 @@ export const newMix = (): Promise<{rotating: boolean}> => request('POST', '/api/
 /** A picture's address on the Mac (the lists hold paths relative to the server). */
 export const onServer = (path: string): string => (/^https?:/.test(path) ? path : saverServer() + '/' + path.replace(/^\/+/, ''));
 
-// ----- what the saver shows: everything, only the aerials, or only the pictures (art + photos) -----
+// ----- what the saver shows: everything, only the aerials, only the OLED films, or only the pictures (art + photos) -----
 // The saver plays one folder (Hearth's screensaverSource, found with `find -L`). "Only pictures" is a folder of two links,
 // to the art and photos folders of the daily mix, so the choice works at once and the daily mix itself never changes.
 
 export const SAVER_MIX_DIR = '/media/developer/screensavers';
 export const SAVER_PICTURES_DIR = '/media/developer/screensavers-pictures';
-export type SaverShow = 'all' | 'aerials' | 'pictures';
-export const SAVER_SHOW_VALUES: readonly SaverShow[] = ['all', 'aerials', 'pictures'];
+export type SaverShow = 'all' | 'aerials' | 'oled' | 'pictures';
+export const SAVER_SHOW_VALUES: readonly SaverShow[] = ['all', 'aerials', 'oled', 'pictures'];
 
 export function showOf (source: string): SaverShow | 'other' {
 	const s = source.replace(/\/+$/, '');
-	return s === SAVER_MIX_DIR ? 'all' : s === SAVER_MIX_DIR + '/aerials' ? 'aerials' : s === SAVER_PICTURES_DIR ? 'pictures' : 'other';
+	return s === SAVER_MIX_DIR ? 'all' : s === SAVER_MIX_DIR + '/aerials' ? 'aerials' : s === SAVER_MIX_DIR + '/oled' ? 'oled' : s === SAVER_PICTURES_DIR ? 'pictures' : 'other';
 }
 
 export function sourceFor (show: SaverShow): string {
-	return show === 'aerials' ? SAVER_MIX_DIR + '/aerials' : show === 'pictures' ? SAVER_PICTURES_DIR : SAVER_MIX_DIR;
+	return show === 'aerials' || show === 'oled' ? SAVER_MIX_DIR + '/' + show : show === 'pictures' ? SAVER_PICTURES_DIR : SAVER_MIX_DIR;
 }
 
 /** Makes (or repairs) the "only pictures" folder: links to the mix's art and photos folders. */

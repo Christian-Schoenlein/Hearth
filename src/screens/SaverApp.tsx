@@ -1,4 +1,4 @@
-// Fork: the Screen saver app (the tile at the end of the home row). Left: the sections; right: every aerial, painting and
+// Fork: the Screen saver app (the tile at the end of the home row). Left: the sections; right: every aerial, OLED film, painting and
 // photo the saver can show (from the Mac that makes the daily mix, lib/saverapp.ts), with the ones on the TV today marked.
 // OK on a picture opens it big; OK there hides it from the TV (or shows it again). The Settings section sets how many of
 // each the mix gets, how long a picture stays, and when the TV turns off; "New mix now" makes today's mix again.
@@ -11,7 +11,7 @@ import {SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText} from '../lib
 import {t as tt} from '../i18n';
 
 type Section = 'today' | SaverKind | 'hidden' | 'settings';
-const SECTIONS: readonly Section[] = ['today', 'aerials', 'art', 'photos', 'hidden', 'settings'];
+const SECTIONS: readonly Section[] = ['today', 'aerials', 'oled', 'art', 'photos', 'hidden', 'settings'];
 const COLS = 4;
 const ROWS_SHOWN = 4;          // the grid draws this many rows around the focus (the TV never holds all 386 pictures at once)
 
@@ -30,8 +30,8 @@ interface Props {
 	paused?: boolean;
 }
 
-const SECTION_KEYS = {today: 'saverapp.section.today', aerials: 'saverapp.section.aerials', art: 'saverapp.section.art', photos: 'saverapp.section.photos', hidden: 'saverapp.section.hidden', settings: 'saverapp.section.settings'} as const;
-const ONE_KEYS = {aerials: 'saverapp.one.aerials', art: 'saverapp.one.art', photos: 'saverapp.one.photos'} as const;
+const SECTION_KEYS = {today: 'saverapp.section.today', aerials: 'saverapp.section.aerials', oled: 'saverapp.section.oled', art: 'saverapp.section.art', photos: 'saverapp.section.photos', hidden: 'saverapp.section.hidden', settings: 'saverapp.section.settings'} as const;
+const ONE_KEYS = {aerials: 'saverapp.one.aerials', oled: 'saverapp.one.oled', art: 'saverapp.one.art', photos: 'saverapp.one.photos'} as const;
 const sectionLabel = (s: Section): string => tt(SECTION_KEYS[s]);
 const intervalText = (v: number): string => (v < 60 ? tt('saverapp.seconds', {v}) : v === 3600 ? tt('saverconfig.1Hour') : v === 60 ? tt('saverconfig.1Minute') : tt('saverconfig.minutes', {v: v / 60}));
 
@@ -40,7 +40,7 @@ function nextIn (values: readonly number[], value: number, dir: 1 | -1): number 
 	return at === -1 ? stepValue(values, value, dir) : values[clamp(at + dir, 0, values.length - 1)];
 }
 
-const SHOW_KEYS = {all: 'saverapp.show.all', aerials: 'saverapp.show.aerials', pictures: 'saverapp.show.pictures', other: 'saverapp.show.other'} as const;
+const SHOW_KEYS = {all: 'saverapp.show.all', aerials: 'saverapp.show.aerials', oled: 'saverapp.show.oled', pictures: 'saverapp.show.pictures', other: 'saverapp.show.other'} as const;
 
 export function SaverApp ({source, onSource, interval, powerOff, onInterval, onPowerOff, onClose, paused}: Props) {
 	const [items, setItems] = useState<SaverItem[] | null>(null);
@@ -90,8 +90,9 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 	const list: SaverItem[] = !items ? [] : section === 'today' ? items.filter(onTv)
 		: section === 'hidden' ? items.filter(hiddenOf)
 		: section === 'settings' ? [] : items.filter((i) => i.kind === section);
-	const counts: SaverCounts = state ? state.counts : {aerials: 4, art: 15, photos: 15};
-	const SETTING_ROWS = 8;
+	// an older server has no OLED count yet: 0
+	const counts: SaverCounts = state ? {...state.counts, oled: state.counts.oled || 0} : {aerials: 4, oled: 2, art: 15, photos: 15};
+	const SETTING_ROWS = 9;
 	const rows = section === 'settings' ? SETTING_ROWS : list.length;
 	const pos = clamp(at, 0, Math.max(0, rows - 1));
 
@@ -140,8 +141,9 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 	// the rows of the Settings section: ◀ ▶ changes a value, OK runs an action
 	const settingRows: {id: string; label: string; value: string; detail: string; change?: (dir: 1 | -1) => void; run?: () => void}[] = [
 		{id: 'delay', label: tt('saverapp.set.delay'), value: delay === null ? '…' : tt('saverconfig.minutes', {v: delay}), detail: tt('saverapp.set.delayDetail'), change: changeDelay},
-		{id: 'show', label: tt('saverapp.set.show'), value: tt(SHOW_KEYS[show]), detail: tt(show === 'aerials' && counts.aerials === 0 ? 'saverapp.set.showEmpty' : show === 'pictures' && counts.art + counts.photos === 0 ? 'saverapp.set.showEmpty' : 'saverapp.set.showDetail'), change: changeShow},
+		{id: 'show', label: tt('saverapp.set.show'), value: tt(SHOW_KEYS[show]), detail: tt((show === 'aerials' || show === 'oled') && counts[show] === 0 ? 'saverapp.set.showEmpty' : show === 'pictures' && counts.art + counts.photos === 0 ? 'saverapp.set.showEmpty' : 'saverapp.set.showDetail'), change: changeShow},
 		{id: 'aerials', label: tt('saverapp.set.aerials'), value: String(counts.aerials), detail: tt('saverapp.set.aerialsDetail'), change: (d) => changeCount('aerials', d)},
+		{id: 'oled', label: tt('saverapp.set.oled'), value: String(counts.oled), detail: tt('saverapp.set.oledDetail'), change: (d) => changeCount('oled', d)},
 		{id: 'art', label: tt('saverapp.set.art'), value: String(counts.art), detail: tt('saverapp.set.artDetail'), change: (d) => changeCount('art', d)},
 		{id: 'photos', label: tt('saverapp.set.photos'), value: String(counts.photos), detail: tt('saverapp.set.photosDetail'), change: (d) => changeCount('photos', d)},
 		{id: 'interval', label: tt('saverapp.set.interval'), value: intervalText(interval), detail: tt('saverapp.set.intervalDetail'), change: (d) => onInterval(nextIn(SAVER_INTERVAL_VALUES, interval, d))},
@@ -206,7 +208,7 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 		<div class="screen sva">
 			<div class="sva__side">
 				<h1 class="sva__title">{tt('saverapp.title')}</h1>
-				<div class="sva__lede">{state && state.day ? tt('saverapp.lede', {a: counts.aerials, p: counts.art, f: counts.photos}) : ' '}</div>
+				<div class="sva__lede">{state && state.day ? tt('saverapp.lede', {a: counts.aerials, o: counts.oled, p: counts.art, f: counts.photos}) : ' '}</div>
 				{SECTIONS.map((s) => (
 					<div key={s} class={`sva__nav${s === section ? ' sva__nav--on' : ''}${s === section && zone === 'menu' ? ' sva__nav--focused' : ''}`}>
 						<span>{sectionLabel(s)}</span>{s !== 'settings' && items && <span class="sva__n">{countOf(s)}</span>}
@@ -261,7 +263,7 @@ export function SaverApp ({source, onSource, interval, powerOff, onInterval, onP
 			{viewed && (
 				<div class="sva__viewer">
 					{viewed.video
-						? <video class="sva__full" src={viewed.video} poster={onServer(viewed.thumb)} autoPlay muted loop />
+						? <video class="sva__full" src={onServer(viewed.video)} poster={onServer(viewed.thumb)} autoPlay muted loop />
 						: <img class="sva__full" src={onServer(viewed.full || viewed.thumb)} alt="" />}
 					<div class={`sva__bar${viewed.video ? '' : ' sva__bar--plain'}`}>
 						{/* paintings and photos carry their own caption in the picture */}
